@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v41';
+const VERSION = 'v42';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -265,7 +265,7 @@ async function sincronizarCuotas() {
   const data = await leerCuotasCifradas();
   const want = new Map(Object.entries(data.alias || {}).map(([al, l]) => [al.toLowerCase(), new Set(l)]));
   if (!want.size) throw new Error('el archivo no trae ningún alias');
-  const perf = await q(sb.from('perfil').select('id,alias').eq('rol', 'alumno'));
+  const perf = await q(sb.from('perfil').select('id,alias'));
   const idPor = Object.fromEntries(perf.map(p => [p.alias.toLowerCase(), p.id]));
   const ex = await q(sb.from('cuota_pendiente').select('*').gte('anio', 2026));
   const add = [], del = []; const sinCuenta = []; let ok = 0;

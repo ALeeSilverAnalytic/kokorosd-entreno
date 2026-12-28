@@ -15,15 +15,21 @@ cols = {}
 for c in ws[5]:
     if isinstance(c.value, str) and re.fullmatch(r'T[1-4]-26', c.value.strip()): cols[c.value.strip()] = c.column - 1
 assert len(cols) == 4, 'No encuentro T1-26..T4-26 en la fila 5'
+# El alias de la hoja puede diferir del de la app (maestro: 'elik' en la hoja, 'clubkokorodp' en la app)
+ALIAS_APP = {'elik': 'clubkokorodp'}
+# Alta de socio retrasada: sin fecha de ingreso en la hoja pero ya asiste; se fuerza lo pendiente hasta que se rellene el ingreso
+FORZAR = {'logan': ['2026-4']}
 RX = re.compile(r'^[a-z0-9][a-z0-9._-]{2,29}$')
 res = {}
 for r in ws.iter_rows(min_row=6):
     if r[0].value in (None, '') or r[1].value is None: continue
     al = str(r[1].value).strip().lower()
     if not RX.match(al): continue
+    al = ALIAS_APP.get(al, al)
     baja, cuota = r[3].value, r[4].value
     activo = bool(r[2].value) and not baja and isinstance(cuota, (int, float)) and cuota > 0   # sin fecha de ingreso = aún no es socio
     pend = [f'2026-{t[1]}' for t in sorted(cols) if r[cols[t]].value != 'PAGADO'] if activo else []
+    if not r[2].value and al in FORZAR and not baja: pend = FORZAR[al]
     res[al] = sorted(set(res.get(al, [])) | set(pend)) if al in res else pend
 data = json.dumps({'generado': datetime.date.today().isoformat(), 'desde': '2026-1', 'alias': res}, ensure_ascii=False, separators=(',', ':')).encode()
 key = base64.urlsafe_b64decode(open(kf).read().strip() + '==')
