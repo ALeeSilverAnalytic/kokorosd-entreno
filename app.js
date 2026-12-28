@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v39';
+const VERSION = 'v40';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -240,6 +240,55 @@ function showError(e) {
   console.warn(e); nav.hidden = !S.perfil;
   view.innerHTML = `<div class="panel"><h2 style="margin-bottom:6px">No se pudo cargar</h2><p class="muted" style="margin:0 0 10px">Comprueba tu conexión e inténtalo de nuevo.</p><button class="btn sm" data-reload>Reintentar</button><button class="link" data-logout>Cerrar sesión</button></div>`;
 }
+// Cuotas pendientes desde la hoja de socios (pestaña publicada como CSV: alias,pendientes "2026-1,2026-4")
+function cuotasUrl(cambiar) {
+  let u = lsGet('kk_cuotas_url', '');
+  if (!u || cambiar) {
+    const x = (prompt('Pega el enlace CSV publicado de la pestaña "para app" de la hoja de socios:', u || '') || '').trim();
+    if (!x) return u;
+    if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(x)) { toast('El enlace debe ser de Google Sheets'); return u; }
+    lsSet('kk_cuotas_url', x); u = x;
+  }
+  return u;
+}
+function parseCsv(t) {
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { r.push(c); c = ''; }
+    else if (ch === '\n') { r.push(c); rows.push(r); r = []; c = ''; }
+    else if (ch !== '\r') c += ch;
+  }
+  if (c !== '' || r.length) { r.push(c); rows.push(r); }
+  return rows;
+}
+async function sincronizarCuotas() {
+  const url = cuotasUrl(false); if (!url) throw new Error('falta el enlace de la hoja');
+  let txt; try { const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); txt = await r.text(); }
+  catch (e) { throw new Error('no se pudo leer la hoja (' + e.message + '). Comprueba que la pestaña está publicada como CSV.'); }
+  const want = new Map();
+  parseCsv(txt).forEach(r => {
+    const al = String(r[0] || '').trim().toLowerCase(); if (!al || al === 'alias') return;
+    const set = new Set(); String(r[1] || '').split(',').forEach(p => { const m = p.trim().match(/^(\d{4})-([1-4])$/); if (m) set.add(m[1] + '-' + m[2]); });
+    want.set(al, set);
+  });
+  if (!want.size) throw new Error('la hoja no trae ningún alias');
+  const perf = await q(sb.from('perfil').select('id,alias').eq('rol', 'alumno'));
+  const idPor = Object.fromEntries(perf.map(p => [p.alias.toLowerCase(), p.id]));
+  const ex = await q(sb.from('cuota_pendiente').select('*').gte('anio', 2026));
+  const add = [], del = []; const sinCuenta = []; let ok = 0;
+  want.forEach((set, al) => {
+    const id = idPor[al]; if (!id) { sinCuenta.push(al); return; } ok++;
+    const have = new Set(ex.filter(e => e.alumno_id === id).map(e => e.anio + '-' + e.trimestre));
+    set.forEach(k => { if (!have.has(k)) { const [a, t] = k.split('-'); add.push({ alumno_id: id, anio: +a, trimestre: +t }); } });
+    have.forEach(k => { if (!set.has(k)) { const [a, t] = k.split('-'); del.push({ alumno_id: id, anio: +a, trimestre: +t }); } });
+  });
+  if (add.length) { const r = await sb.from('cuota_pendiente').upsert(add, { onConflict: 'alumno_id,anio,trimestre' }); if (r.error) throw new Error(r.error.message); }
+  for (const x of del) { const r = await sb.from('cuota_pendiente').delete().match(x); if (r.error) throw new Error(r.error.message); }
+  return `Listo. ${ok} alumnos al día con la hoja: ${add.length} cuotas añadidas, ${del.length} quitadas.` + (sinCuenta.length ? ` Alias de la hoja sin cuenta en la app: ${sinCuenta.join(', ')}.` : '');
+}
 async function logout() { await sb.auth.signOut(); lsDel('kk_cache'); lsDel('kk_perfil'); S.series = []; showLogin(); }
 
 /* ───────── pantallas ───────── */
@@ -463,7 +512,7 @@ async function renderAlumnos() {
   ]);
   const last = {}; ses.forEach(s => { if (!last[s.alumno_id]) last[s.alumno_id] = s.fecha; });
   ALTA.exist = new Set(al.map(a => a.alias)); ALTA.prev = []; ALTA.res = [];
-  view.innerHTML = `<h1>Alumnos</h1>` + `<div class="panel"><h2 style="margin-bottom:6px">Contenido</h2><p class="muted" style="margin:0 0 10px">Carga o actualiza programas y ejercicios publicados en el repositorio. Se puede repetir sin duplicar nada.</p><button class="btn sm" data-sync>Sincronizar contenido</button><div id="syncout" class="muted" style="margin-top:10px"></div></div>` + altaPanel() + copiaPanel() + avisosPanel(avs) + (al.length ? al.map(a => `<button class="stu" data-alumno="${a.id}"><span class="tx"><b>${esc(a.alias)}</b>${!a.activo ? '<span class="badge">Baja</span>' : ''}${a.debe_cambiar_clave ? '<span class="badge">Clave temporal</span>' : ''}<span class="s">${last[a.id] ? 'Último registro: ' + dateEs(last[a.id]) : 'Sin registros'}</span></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay alumnos. Añádelos con el cuadro "Añadir alumnos".</p></div>');
+  view.innerHTML = `<h1>Alumnos</h1>` + `<div class="panel"><h2 style="margin-bottom:6px">Contenido</h2><p class="muted" style="margin:0 0 10px">Carga o actualiza programas y ejercicios publicados en el repositorio. Se puede repetir sin duplicar nada.</p><button class="btn sm" data-sync>Sincronizar contenido</button><div id="syncout" class="muted" style="margin-top:10px"></div></div>` + `<div class="panel"><h2 style="margin-bottom:6px">Cuotas</h2><p class="muted" style="margin:0 0 10px">Trae las cuotas pendientes desde 2026 de la hoja de socios. Sustituye lo pendiente de 2026 en adelante de los alias que salen en la hoja.</p><button class="btn sm" data-cuotas>Sincronizar cuotas</button><button class="btn alt sm" data-cuotasurl style="margin-top:8px">Cambiar enlace de la hoja</button><div id="cuout" class="muted" style="margin-top:10px"></div></div>` + altaPanel() + copiaPanel() + avisosPanel(avs) + (al.length ? al.map(a => `<button class="stu" data-alumno="${a.id}"><span class="tx"><b>${esc(a.alias)}</b>${!a.activo ? '<span class="badge">Baja</span>' : ''}${a.debe_cambiar_clave ? '<span class="badge">Clave temporal</span>' : ''}<span class="s">${last[a.id] ? 'Último registro: ' + dateEs(last[a.id]) : 'Sin registros'}</span></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay alumnos. Añádelos con el cuadro "Añadir alumnos".</p></div>');
 }
 async function exMaestroPanel(al, eids) {
   let h = '';
@@ -1018,6 +1067,13 @@ document.addEventListener('click', async ev => {
       try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) { console.warn(e); }
       return location.reload();
     }
+    if ('cuotas' in d) {
+      const out = $('#cuout'); b.disabled = true; b.textContent = 'Sincronizando…';
+      try { out.textContent = await sincronizarCuotas(); toast('Cuotas sincronizadas'); }
+      catch (e) { out.textContent = 'No se pudo completar: ' + e.message; }
+      b.disabled = false; b.textContent = 'Sincronizar cuotas'; return;
+    }
+    if ('cuotasurl' in d) { const u = cuotasUrl(true); $('#cuout').textContent = u ? 'Enlace guardado en este móvil.' : 'Sin cambios.'; return; }
     if ('sync' in d) {
       const out = $('#syncout'); b.disabled = true; b.textContent = 'Sincronizando…';
       try { await sincronizar(m => { out.textContent = m; }); out.textContent = 'Listo. ' + out.textContent; toast('Contenido sincronizado'); }
