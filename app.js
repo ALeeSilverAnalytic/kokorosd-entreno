@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v43';
+const VERSION = 'v44';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -290,6 +290,38 @@ async function traducirMM(txt, l) {
     out.push(j.responseData.translatedText);
   }
   return out.join('\n');
+}
+/* ───────── vídeos explicados de clase ───────── */
+let vidsSync = false;
+async function sincronizarVideos(silencio) {
+  if (silencio && vidsSync) return; vidsSync = true;
+  try {
+    const r = await sb.from('ajuste_maestro').select('valor').eq('clave', 'videos_url').maybeSingle(); if (r.error) throw r.error;
+    let url = r.data && r.data.valor;
+    if (!url) {
+      if (silencio) return;
+      url = (prompt('Pega la dirección del script de vídeos (termina en ?t=tu_clave):', '') || '').trim(); if (!/^https:\/\/script\.google\.com\/.+\?t=/.test(url)) return toast('Dirección no válida');
+      const w = await sb.from('ajuste_maestro').upsert({ clave: 'videos_url', valor: url }); if (w.error) throw w.error;
+    }
+    const j = await (await fetch(url)).json(); if (!j.videos) throw new Error(j.error || 'respuesta');
+    const have = new Set((await qAll(() => sb.from('clase_video').select('id'))).map(x => x.id)), nuevos = j.videos.filter(v => !have.has(v.id));
+    if (nuevos.length) { const u = await sb.from('clase_video').upsert(nuevos.map(v => ({ id: v.id, nombre: v.name.replace(/\.[^.]+$/, ''), fecha: v.date })), { onConflict: 'id', ignoreDuplicates: true }); if (u.error) throw u.error; }
+    if (!silencio || nuevos.length) toast(nuevos.length ? nuevos.length + ' vídeo(s) nuevo(s) de clase' : 'Sin vídeos nuevos');
+    return nuevos.length;
+  } catch (e) { if (!silencio) toast('No se pudo sincronizar los vídeos'); }
+}
+async function renderVideos() {
+  view.innerHTML = '<div class="loading">Cargando…</div>';
+  let v; try { v = await q(sb.from('clase_video').select('*').eq('activo', true).order('fecha', { ascending: false }).order('nombre')); } catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
+  const mae = S.perfil.rol === 'maestro', por = {}; v.forEach(x => (por[x.fecha] = por[x.fecha] || []).push(x));
+  let h = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>Vídeos explicados de clase</h1>`;
+  if (mae) h += `<div class="panel"><button class="btn sm" data-vidsync>Sincronizar vídeos de clase</button> <button class="btn alt sm" data-vidurl>Cambiar dirección del script</button></div>`;
+  if (!v.length) h += '<div class="panel"><p class="muted" style="margin:0">Aún no hay vídeos de clase.</p></div>';
+  Object.keys(por).sort().reverse().forEach(f => {
+    h += `<h2 style="margin:18px 0 8px">${new Date(f + 'T12:00').toLocaleDateString(I18N.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2>`;
+    por[f].forEach(x => { h += `<div class="panel" style="margin:0 0 8px"><button class="link" style="padding:0;text-align:left" data-vid="${esc(x.id)}" data-notr>▶ ${esc(x.nombre)}</button>${mae ? ` <button class="btn alt sm" style="width:auto" data-vidoff="${esc(x.id)}">Quitar</button>` : ''}<div id="vp-${esc(x.id)}"></div></div>`; });
+  });
+  view.innerHTML = h; view.scrollTop = 0;
 }
 async function logout() { await sb.auth.signOut(); lsDel('kk_cache'); lsDel('kk_perfil'); S.series = []; showLogin(); }
 
@@ -730,6 +762,7 @@ async function renderInicio() {
     const ns = P.nivs.filter(n => n.programa_id === p.id), all = ns.flatMap(n => tecsDe(n.id)), g = P.grados[p.id];
     return `<button class="pcard${ns.length ? '' : ' soon'}" ${ns.length ? `data-prog="${p.id}"` : 'disabled'}><b>${esc(p.nombre)}</b><small>${ns.length ? esc(g ? g.nombre : (GRADOS_TXT[p.slug] && P.gtxt[p.id]) || 'Sin grado asignado') : 'Próximamente'}</small>${ns.length ? `<span class="prog"><i style="width:${all.length ? nDom(all) / all.length * 100 : 0}%"></i></span><small>${nDom(all)} de ${all.length} técnicas</small>` : ''}</button>`;
   }).join('') + `</div>`;
+  h += `<h2 style="margin:22px 0 8px">Vídeos explicados de clase</h2><button class="pcard wide" data-vids><span class="tx"><b>Vídeos explicados de clase</b><small>Toca un vídeo para verlo.</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`;
   P.exams.forEach(e => { const dd = diasPara(e.fecha); h += `<h2 style="margin:22px 0 8px">${esc(e.nombre)}</h2><button class="pcard wide" data-exam="${e.id}"><span class="tx"><b>${dateEsY(e.fecha)}</b><small>${dd > 0 ? 'Faltan ' + dd + ' días' : dd === 0 ? 'Es hoy' : 'Examen realizado'} · ${e.tareas.length} tareas en el plan</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`; });
   h += `<h2 style="margin:22px 0 8px">Entrenamiento físico</h2>` + (rut && dia
     ? `<button class="pcard wide" data-tab="hoy"><span class="tx"><b>${esc(rut.nombre)}</b><small>${esc(diaLabel(dia))} · ${esc(dia.nombre)}</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`
@@ -739,6 +772,7 @@ async function renderInicio() {
   h += `<h2 style="margin:22px 0 8px">Sugerencias para la app</h2><div id="sug-card"></div></div>`;
   view.innerHTML = h;
   pintaSug();
+  if (S.perfil.rol === 'maestro') sincronizarVideos(true);
 }
 async function pintaSug(msg) {
   const box = $('#sug-card'); if (!box) return;
@@ -1103,6 +1137,11 @@ document.addEventListener('click', async ev => {
     if (d.extec) return exToggleTec(d.ex, d.extec, d.extarea);
     if (d.exnb) { const bx = document.getElementById('exnb-' + d.exnb); bx.hidden = !bx.hidden; b.setAttribute('aria-expanded', !bx.hidden); if (!bx.hidden) bx.querySelector('textarea').focus(); return; }
     if (d.extarea) return renderExamenTarea(d.ex, d.extarea);
+    if ('vids' in d) return renderVideos();
+    if (d.vid) { const c = document.getElementById('vp-' + d.vid); c.innerHTML = c.firstChild ? '' : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(d.vid)}/preview" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;margin-top:10px;border-radius:8px;background:#000"></iframe>`; return; }
+    if ('vidsync' in d) { await sincronizarVideos(false); return renderVideos(); }
+    if ('vidurl' in d) { await sb.from('ajuste_maestro').delete().eq('clave', 'videos_url'); await sincronizarVideos(false); return renderVideos(); }
+    if (d.vidoff) { const r = await sb.from('clase_video').update({ activo: false }).eq('id', d.vidoff); if (r.error) return toast('No se pudo quitar.'); return renderVideos(); }
     if (d.exam) return renderExamen(d.exam);
     if (d.bgo) return busIr(d.bgo);
     if (d.prog) return renderPrograma(d.prog);
