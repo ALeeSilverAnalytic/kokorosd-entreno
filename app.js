@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v49';
+const VERSION = 'v50';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -318,7 +318,8 @@ async function renderVideos() {
   if (mae) h += `<div class="panel"><button class="btn sm" data-vidsync>Sincronizar vídeos de clase</button> <button class="btn alt sm" data-vidurl>Cambiar dirección del script</button></div>`;
   if (!v.length) h += '<div class="panel"><p class="muted" style="margin:0">Aún no hay vídeos de clase.</p></div>';
   Object.keys(por).sort().reverse().forEach(f => {
-    h += `<h2 style="margin:18px 0 8px">${new Date(f + 'T12:00').toLocaleDateString(I18N.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2>`;
+    const tg = (por[f].find(x => x.titulo_dia) || {}).titulo_dia || '';
+    h += `<h2 style="margin:18px 0 8px">${new Date(f + 'T12:00').toLocaleDateString(I18N.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${tg ? ` · <span data-notr>${esc(tg)}</span>` : ''}${mae ? ` <button class="btn alt sm" style="width:auto;vertical-align:middle" data-vidgrp="${f}" data-t="${esc(tg)}">Editar</button>` : ''}</h2>`;
     por[f].forEach(x => { h += `<div class="panel" style="margin:0 0 8px"><button class="link" style="padding:0;text-align:left" data-vid="${esc(x.id)}" data-notr>▶ ${esc(x.nombre)}</button>${mae ? ` <button class="btn alt sm" style="width:auto" data-videdit="${esc(x.id)}" data-n="${esc(x.nombre)}" data-f="${x.fecha}">Editar</button> <button class="btn alt sm" style="width:auto" data-vidoff="${esc(x.id)}">Quitar</button>` : ''}<div id="vp-${esc(x.id)}"></div></div>`; });
   });
   view.innerHTML = h; view.scrollTop = 0;
@@ -1142,6 +1143,14 @@ document.addEventListener('click', async ev => {
     if (d.vfull) { const w = document.querySelector('#vp-' + CSS.escape(d.vfull) + ' .vwrap'); const f = w.requestFullscreen || w.webkitRequestFullscreen; if (f) { try { await f.call(w); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } else toast('Tu móvil no permite pantalla completa aquí'); return; }
     if ('vidsync' in d) { await sincronizarVideos(false); return renderVideos(); }
     if ('vidurl' in d) { await sb.from('ajuste_maestro').delete().eq('clave', 'videos_url'); await sincronizarVideos(false); return renderVideos(); }
+    if (d.vidgrp) {
+      const f = prompt('Fecha de la clase para todos los vídeos de este grupo (AAAA-MM-DD):', d.vidgrp); if (f === null) return;
+      const t = prompt('Título del grupo (opcional, p. ej. «Palancas de muñeca»). Déjalo vacío para quitarlo:', d.t); if (t === null) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.trim()) || isNaN(new Date(f.trim() + 'T12:00'))) return toast('Fecha no válida. Usa AAAA-MM-DD.');
+      const cam = { fecha: f.trim() }; if (t.trim() !== d.t) cam.titulo_dia = t.trim() || null;
+      const r = await sb.from('clase_video').update(cam).eq('fecha', d.vidgrp); if (r.error) return toast(cam.titulo_dia !== undefined ? 'No se pudo guardar. ¿Ejecutaste el SQL 16?' : 'No se pudo guardar.');
+      return renderVideos();
+    }
     if (d.videdit) {
       const n = prompt('Título del vídeo:', d.n); if (n === null) return;
       const f = prompt('Fecha de la clase (AAAA-MM-DD):', d.f); if (f === null) return;
