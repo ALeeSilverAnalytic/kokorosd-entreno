@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v48';
+const VERSION = 'v49';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -235,7 +235,7 @@ async function doChangePass(p1, p2, force) {
   if (error) return fail(/same|different/i.test(error.message) ? 'Elige una contraseña distinta de la actual.' : 'No se pudo cambiar la contraseña. Inténtalo de nuevo.');
   const r = await sb.rpc('marcar_clave_cambiada'); if (r.error) console.warn(r.error);
   S.perfil.debe_cambiar_clave = false; lsSet('kk_perfil', S.perfil);
-  if (force) { try { await loadAll(); } catch (e) { return showError(e); } setNav(); go('hoy'); } else { toast('Contraseña cambiada'); }
+  if (force) { try { await loadAll(); } catch (e) { return showError(e); } setNav(); go('inicio'); } else { toast('Contraseña cambiada'); }
 }
 function showError(e) {
   console.warn(e); nav.hidden = !S.perfil;
@@ -319,7 +319,7 @@ async function renderVideos() {
   if (!v.length) h += '<div class="panel"><p class="muted" style="margin:0">Aún no hay vídeos de clase.</p></div>';
   Object.keys(por).sort().reverse().forEach(f => {
     h += `<h2 style="margin:18px 0 8px">${new Date(f + 'T12:00').toLocaleDateString(I18N.locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</h2>`;
-    por[f].forEach(x => { h += `<div class="panel" style="margin:0 0 8px"><button class="link" style="padding:0;text-align:left" data-vid="${esc(x.id)}" data-notr>▶ ${esc(x.nombre)}</button>${mae ? ` <button class="btn alt sm" style="width:auto" data-vidoff="${esc(x.id)}">Quitar</button>` : ''}<div id="vp-${esc(x.id)}"></div></div>`; });
+    por[f].forEach(x => { h += `<div class="panel" style="margin:0 0 8px"><button class="link" style="padding:0;text-align:left" data-vid="${esc(x.id)}" data-notr>▶ ${esc(x.nombre)}</button>${mae ? ` <button class="btn alt sm" style="width:auto" data-videdit="${esc(x.id)}" data-n="${esc(x.nombre)}" data-f="${x.fecha}">Editar</button> <button class="btn alt sm" style="width:auto" data-vidoff="${esc(x.id)}">Quitar</button>` : ''}<div id="vp-${esc(x.id)}"></div></div>`; });
   });
   view.innerHTML = h; view.scrollTop = 0;
 }
@@ -1142,6 +1142,13 @@ document.addEventListener('click', async ev => {
     if (d.vfull) { const w = document.querySelector('#vp-' + CSS.escape(d.vfull) + ' .vwrap'); const f = w.requestFullscreen || w.webkitRequestFullscreen; if (f) { try { await f.call(w); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } else toast('Tu móvil no permite pantalla completa aquí'); return; }
     if ('vidsync' in d) { await sincronizarVideos(false); return renderVideos(); }
     if ('vidurl' in d) { await sb.from('ajuste_maestro').delete().eq('clave', 'videos_url'); await sincronizarVideos(false); return renderVideos(); }
+    if (d.videdit) {
+      const n = prompt('Título del vídeo:', d.n); if (n === null) return;
+      const f = prompt('Fecha de la clase (AAAA-MM-DD):', d.f); if (f === null) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.trim()) || isNaN(new Date(f.trim() + 'T12:00'))) return toast('Fecha no válida. Usa AAAA-MM-DD.');
+      const r = await sb.from('clase_video').update({ nombre: n.trim() || d.n, fecha: f.trim() }).eq('id', d.videdit); if (r.error) return toast('No se pudo guardar.');
+      return renderVideos();
+    }
     if (d.vidoff) { const r = await sb.from('clase_video').update({ activo: false }).eq('id', d.vidoff); if (r.error) return toast('No se pudo quitar.'); return renderVideos(); }
     if (d.exam) return renderExamen(d.exam);
     if (d.bgo) return busIr(d.bgo);
