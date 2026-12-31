@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v42';
+const VERSION = 'v43';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -25,13 +25,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const fmt = n => String(n).replace('.', ',');
 const pad = n => String(n).padStart(2, '0');
 const hoy = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-const dateEsY = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
-const dateEs = d => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+const dateEsY = d => new Date(d + 'T12:00').toLocaleDateString(I18N.locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const dateEs = d => new Date(d + 'T12:00').toLocaleDateString(I18N.locale(), { day: 'numeric', month: 'short' });
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const lsGet = (k, d) => { try { const t = localStorage.getItem(k); return t ? JSON.parse(t) : d; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
-let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+let toastT; function toast(m) { const t = $('#toast'); t.textContent = I18N.tr(m); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
 const IC = {
   chev: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
   check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -185,9 +185,10 @@ function setNav() {
   nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" aria-current="${k === tab ? 'page' : 'false'}">${NAV[k]}${l}</button>`).join('');
   nav.hidden = false;
 }
+const langSel = () => `<div class="langsel" data-notr>${Object.entries(I18N.LANGS).map(([k, n]) => `<button type="button" data-lang="${k}" aria-pressed="${k === I18N.L}">${n}</button>`).join('')}</div>`;
 function showLogin(msg) {
   clearInterval(animT); nav.hidden = true; S.user = null; S.perfil = null; paintWho();
-  view.innerHTML = `<div class="login"><img class="logo-w" alt="" src="img/logo-white.png"><img class="logo-r" alt="" src="img/logo-red.png">
+  view.innerHTML = `<div class="login">${langSel()}<img class="logo-w" alt="" src="img/logo-white.png"><img class="logo-r" alt="" src="img/logo-red.png">
   <h1>Entreno Kokorosd</h1><p>Entra con el alias que te ha dado tu maestro.</p>
   ${msg ? `<div class="err" role="alert">${esc(msg)}</div>` : ''}
   <form id="f-login" autocomplete="on">
@@ -244,7 +245,7 @@ function showError(e) {
 function cuotasClave(cambiar) {
   let k = lsGet('kk_cuotas_key', '');
   if (!k || cambiar) {
-    const x = (prompt('Pega la clave de las cuotas (archivo clave-cuotas-kokorosd en tu Drive):', '') || '').trim();
+    const x = (prompt(I18N.tr('Pega la clave de las cuotas (archivo clave-cuotas-kokorosd en tu Drive):'), '') || '').trim();
     if (!x) return k;
     lsSet('kk_cuotas_key', x); k = x;
   }
@@ -278,6 +279,17 @@ async function sincronizarCuotas() {
   if (add.length) { const r = await sb.from('cuota_pendiente').upsert(add, { onConflict: 'alumno_id,anio,trimestre' }); if (r.error) throw new Error(r.error.message); }
   for (const x of del) { const r = await sb.from('cuota_pendiente').delete().match(x); if (r.error) throw new Error(r.error.message); }
   return `Listo (datos del ${data.generado}). ${ok} alumnos revisados: ${add.length} cuotas añadidas, ${del.length} quitadas.` + (sinCuenta.length ? ` Alias de la hoja sin cuenta en la app: ${sinCuenta.join(', ')}.` : '');
+}
+async function traducirMM(txt, l) {
+  const trozos = []; txt.split('\n').forEach(li => { while (li.length > 450) { let c = li.lastIndexOf(' ', 450); if (c < 100) c = 450; trozos.push(li.slice(0, c)); li = li.slice(c).trim(); } trozos.push(li); });
+  const out = [];
+  for (const t of trozos) {
+    if (!t.trim()) { out.push(''); continue; }
+    const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(t) + '&langpair=es|' + (l === 'pt' ? 'pt-PT' : 'en')); const j = await r.json();
+    if (!r.ok || j.responseStatus != 200 || !j.responseData || !j.responseData.translatedText) throw new Error('mm');
+    out.push(j.responseData.translatedText);
+  }
+  return out.join('\n');
 }
 async function logout() { await sb.auth.signOut(); lsDel('kk_cache'); lsDel('kk_perfil'); S.series = []; showLogin(); }
 
@@ -425,6 +437,7 @@ function renderProgress() {
 function renderCuenta() {
   view.innerHTML = `<h1>Cuenta</h1>
   <div class="panel"><div class="row"><label>Alias</label><b>${esc(S.perfil.alias)}</b></div><div class="row"><label>Rol</label><b>${S.perfil.rol === 'maestro' ? 'Maestro' : 'Alumno'}</b></div></div>
+  <div class="panel"><h2 style="margin-bottom:8px">Idioma</h2>${langSel()}</div>
   <div class="panel"><h2 style="margin-bottom:8px">Cambiar contraseña</h2>
   <form id="f-pass"><div class="field"><label for="p1">Contraseña nueva</label><input id="p1" type="password" autocomplete="new-password" minlength="8" required></div>
   <div class="field"><label for="p2">Repítela</label><input id="p2" type="password" autocomplete="new-password" minlength="8" required></div>
@@ -438,6 +451,10 @@ function renderCuenta() {
 const avisosPanel = avs => avs === null ? '' : `<div class="panel"><h2 style="margin-bottom:8px">Avisos</h2>
   <div class="field"><label for="av-t">Título (máx. 80)</label><input id="av-t" maxlength="80"></div>
   <div class="field"><label for="av-x">Texto (máx. 2000)</label><textarea id="av-x" maxlength="2000" rows="6" class="ta"></textarea></div>
+  <details class="avtr" data-notr><summary>English / Português (opcional)</summary>
+  <button class="btn alt sm" type="button" data-avtrad>Traducir</button> <small class="muted" id="av-trmsg"></small>
+  <div class="field"><label for="av-t-en">Title EN</label><input id="av-t-en" maxlength="80"></div><div class="field"><label for="av-x-en">Text EN</label><textarea id="av-x-en" maxlength="2000" rows="5" class="ta"></textarea></div>
+  <div class="field"><label for="av-t-pt">Título PT</label><input id="av-t-pt" maxlength="80"></div><div class="field"><label for="av-x-pt">Texto PT</label><textarea id="av-x-pt" maxlength="2000" rows="5" class="ta"></textarea></div></details>
   <button class="btn sm" data-avnuevo>Publicar aviso</button>
   ${avs.map(a => `<div class="kv" style="margin-top:8px"><span style="color:var(--fg)">${esc(a.titulo)}</span><button class="btn alt sm" data-avdel="${a.id}">Quitar</button></div>`).join('')}</div>`;
 /* ───────── altas, claves y copia de seguridad (solo maestro) ───────── */
@@ -708,7 +725,7 @@ async function renderInicio() {
   try { await cargarProgramas(); } catch (e) { view.innerHTML = '<h1>Hola, ' + esc(S.perfil.alias) + '</h1><div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
   const rut = S.rutinas.find(r => r.id === S.sel.r) || S.rutinas[0], bl = rut ? bloquesDe(rut.id) : [], dia = bl.find(b => b.id === S.sel.b) || bl[0];
   let h = `<h1>Hola, ${esc(S.perfil.alias)}</h1>` + '<div data-busrest>';
-  if (P.avisos.length) h += `<h2 style="margin:18px 0 8px">Avisos</h2>` + P.avisos.map(a => `<details class="panel aviso"><summary><small class="muted">${dateEs(a.creado.slice(0, 10))}</small><b>${esc(a.titulo)}</b></summary>${a.texto ? `<p style="margin:8px 0 0;white-space:pre-wrap">${esc(a.texto)}</p>` : ''}</details>`).join('');
+  if (P.avisos.length) h += `<h2 style="margin:18px 0 8px">Avisos</h2>` + P.avisos.map(a => `<details class="panel aviso"><summary><small class="muted">${dateEs(a.creado.slice(0, 10))}</small><b>${esc(I18N.pick(a, 'titulo'))}</b></summary>${a.texto ? `<p style="margin:8px 0 0;white-space:pre-wrap">${esc(I18N.pick(a, 'texto'))}</p>` : ''}</details>`).join('');
   h += `</div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
     const ns = P.nivs.filter(n => n.programa_id === p.id), all = ns.flatMap(n => tecsDe(n.id)), g = P.grados[p.id];
     return `<button class="pcard${ns.length ? '' : ' soon'}" ${ns.length ? `data-prog="${p.id}"` : 'disabled'}><b>${esc(p.nombre)}</b><small>${ns.length ? esc(g ? g.nombre : (GRADOS_TXT[p.slug] && P.gtxt[p.id]) || 'Sin grado asignado') : 'Próximamente'}</small>${ns.length ? `<span class="prog"><i style="width:${all.length ? nDom(all) / all.length * 100 : 0}%"></i></span><small>${nDom(all)} de ${all.length} técnicas</small>` : ''}</button>`;
@@ -739,7 +756,8 @@ async function renderInfo(slug) {
   view.innerHTML = '<div class="loading">Cargando…</div>';
   const r = await q(sb.from('info_pagina').select('*').eq('slug', slug));
   const p = r[0]; if (!p) return go('inicio');
-  view.innerHTML = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>${esc(p.titulo)}</h1><div class="prosa">${md(p.contenido)}</div>`;
+  const tx = (window.I18N_INFO && I18N_INFO[slug] && I18N_INFO[slug][I18N.L]) || null;
+  view.innerHTML = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1 data-notr>${esc(tx ? tx.t : p.titulo)}</h1><div class="prosa" data-notr>${md(tx ? tx.c : p.contenido)}</div>`;
   view.scrollTop = 0;
 }
 const diasPara = f => Math.round((new Date(f + 'T00:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')) / 864e5);
@@ -979,6 +997,7 @@ document.addEventListener('click', async ev => {
     if ('vclose' in d) return cierraClip();
     if (d.tab) return go(d.tab);
     if ('reload' in d) return afterLogin(S.user);
+    if ('lang' in d) return I18N.setLang(d.lang);
     if ('logout' in d) return logout();
     if (d.rut) { S.sel = { r: d.rut, b: null }; lsSet('kk_sel', S.sel); return renderToday(); }
     if (d.dia) { S.sel.b = d.dia; lsSet('kk_sel', S.sel); return renderToday(); }
@@ -1038,9 +1057,16 @@ document.addEventListener('click', async ev => {
       await enqueue(e ? { k: 'ups', t: 'entrega_regla', conf: 'alumno_id,numero', row: { alumno_id: S.user.id, numero: n, fecha_entrega: e, fecha_terminada: f } } : { k: 'del', t: 'entrega_regla', m: { alumno_id: S.user.id, numero: n } });
       return;
     }
+    if ('avtrad' in d) {
+      const t = $('#av-t').value.trim(), x = $('#av-x').value.trim(), m = $('#av-trmsg'); if (!t) return toast('Escribe un título.');
+      m.textContent = '…';
+      try { for (const l of ['en', 'pt']) { $('#av-t-' + l).value = await traducirMM(t, l); $('#av-x-' + l).value = x ? await traducirMM(x, l) : ''; } m.textContent = 'Revisa las traducciones antes de publicar.'; }
+      catch (e) { m.textContent = 'No se pudo traducir (límite del servicio). Escribe a mano o prueba mañana.'; }
+      return;
+    }
     if ('avnuevo' in d) {
       const t = $('#av-t').value.trim(), x = $('#av-x').value.trim(); if (!t) return toast('Escribe un título.');
-      const r = await sb.from('aviso').insert({ titulo: t, texto: x || null }); if (r.error) return toast('No se pudo publicar.');
+      const r = await sb.from('aviso').insert({ titulo: t, texto: x || null, titulo_en: $('#av-t-en').value.trim() || null, texto_en: $('#av-x-en').value.trim() || null, titulo_pt: $('#av-t-pt').value.trim() || null, texto_pt: $('#av-x-pt').value.trim() || null }); if (r.error) return toast('No se pudo publicar.');
       toast('Aviso publicado'); return renderAlumnos();
     }
     if (d.avdel) { const r = await sb.from('aviso').update({ activo: false }).eq('id', d.avdel); if (r.error) return toast('No se pudo quitar.'); return renderAlumnos(); }

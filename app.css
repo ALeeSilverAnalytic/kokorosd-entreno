@@ -201,3 +201,7 @@ details.aviso>summary:focus-visible{outline:2px solid var(--accent);outline-offs
 .busr .cod{flex:none;min-width:28px;color:var(--muted);font-size:13px}.busr .tx{flex:1;min-width:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.busr .tx small{display:block;color:var(--muted)}
 .tec.flash{outline:2px solid var(--accent,#e0a030);outline-offset:1px}
 .busr .clips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.langsel{display:flex;gap:6px;justify-content:center;margin:0 0 14px;flex-wrap:wrap}
+.langsel button{padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:13px}
+.langsel button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.avtr{margin:6px 0 10px}.avtr summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:6px}
