@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v45';
+const VERSION = 'v46';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -1138,7 +1138,8 @@ document.addEventListener('click', async ev => {
     if (d.exnb) { const bx = document.getElementById('exnb-' + d.exnb); bx.hidden = !bx.hidden; b.setAttribute('aria-expanded', !bx.hidden); if (!bx.hidden) bx.querySelector('textarea').focus(); return; }
     if (d.extarea) return renderExamenTarea(d.ex, d.extarea);
     if ('vids' in d) return renderVideos();
-    if (d.vid) { const c = document.getElementById('vp-' + d.vid); c.innerHTML = c.firstChild ? '' : `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(d.vid)}/preview" allow="autoplay; fullscreen" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;margin-top:10px;border-radius:8px;background:#000"></iframe>`; return; }
+    if (d.vid) { const c = document.getElementById('vp-' + d.vid); c.innerHTML = c.firstChild ? '' : `<div class="vwrap"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(d.vid)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe><div class="vblock"></div></div><button class="btn alt sm" style="margin-top:8px" data-vfull="${esc(d.vid)}">⛶ Pantalla completa</button>`; return; }
+    if (d.vfull) { const w = document.querySelector('#vp-' + CSS.escape(d.vfull) + ' .vwrap'); const f = w.requestFullscreen || w.webkitRequestFullscreen; if (f) { try { await f.call(w); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } else toast('Tu móvil no permite pantalla completa aquí'); return; }
     if ('vidsync' in d) { await sincronizarVideos(false); return renderVideos(); }
     if ('vidurl' in d) { await sb.from('ajuste_maestro').delete().eq('clave', 'videos_url'); await sincronizarVideos(false); return renderVideos(); }
     if (d.vidoff) { const r = await sb.from('clase_video').update({ activo: false }).eq('id', d.vidoff); if (r.error) return toast('No se pudo quitar.'); return renderVideos(); }
