@@ -31,6 +31,7 @@
     'Examen 1er DAN': ['1st DAN exam', 'Exame de 1.º DAN'], 'Examen 1ER DAN': ['1st DAN exam', 'Exame de 1.º DAN'], 'Es hoy': ['It is today', 'É hoje'],
     '⛶ Pantalla completa': ['⛶ Full screen', '⛶ Ecrã inteiro'], 'Tu móvil no permite pantalla completa aquí': ['Your phone does not allow full screen here', 'O teu telemóvel não permite ecrã inteiro aqui'],
     'Editar': ['Edit', 'Editar'],
+    'Traduciendo…': ['Translating…', 'A traduzir…'], 'Aviso traducido': ['Notice translated', 'Aviso traduzido'],
     'Idioma': ['Language', 'Idioma'], 'Maestro': ['Teacher', 'Mestre'], 'Alumno': ['Student', 'Aluno'], 'Repítela': ['Repeat it', 'Repete-a'],
     // inicio
     'Avisos': ['Notices', 'Avisos'], 'Programas técnicos': ['Technical programs', 'Programas técnicos'], 'Buscar técnica en todos los cintos…': ['Search a technique in all belts…', 'Pesquisar técnica em todos os cintos…'],

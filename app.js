@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v50';
+const VERSION = 'v51';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -489,7 +489,7 @@ const avisosPanel = avs => avs === null ? '' : `<div class="panel"><h2 style="ma
   <div class="field"><label for="av-t-en">Title EN</label><input id="av-t-en" maxlength="80"></div><div class="field"><label for="av-x-en">Text EN</label><textarea id="av-x-en" maxlength="2000" rows="5" class="ta"></textarea></div>
   <div class="field"><label for="av-t-pt">Título PT</label><input id="av-t-pt" maxlength="80"></div><div class="field"><label for="av-x-pt">Texto PT</label><textarea id="av-x-pt" maxlength="2000" rows="5" class="ta"></textarea></div></details>
   <button class="btn sm" data-avnuevo>Publicar aviso</button>
-  ${avs.map(a => `<div class="kv" style="margin-top:8px"><span style="color:var(--fg)">${esc(a.titulo)}</span><button class="btn alt sm" data-avdel="${a.id}">Quitar</button></div>`).join('')}</div>`;
+  ${avs.map(a => `<div class="kv" style="margin-top:8px"><span style="color:var(--fg)">${esc(a.titulo)}</span><span>${a.titulo_en || a.titulo_pt ? '<small class="muted">EN/PT ✓</small> ' : `<button class="btn alt sm" data-avtr1="${a.id}">Traducir EN/PT</button> `}<button class="btn alt sm" data-avdel="${a.id}">Quitar</button></span></div>`).join('')}</div>`;
 /* ───────── altas, claves y copia de seguridad (solo maestro) ───────── */
 const GRADOS_TXT = { silat: ['Principiante', 'Iniciado', 'Veterano'], boxeo: ['Principiante', 'Iniciado', 'Veterano'] };
 const BK_TABLAS = { examen_alumno: 'examen_id,alumno_id', examen_tarea_alumno: 'alumno_id,tarea_id', examen_tecnica_alumno: 'alumno_id,examen_id,tecnica_id', grado_texto: 'alumno_id,programa_id', asignacion: 'alumno_id,rutina_id', recomendado: 'alumno_id,bloque_item_id', sustitucion: 'alumno_id,bloque_item_id', serie_registro: 'id', marca_hecho: 'alumno_id,bloque_item_id,fecha', progreso_tecnica: 'alumno_id,tecnica_id', validacion_tecnica: 'alumno_id,tecnica_id', grado_alumno: 'alumno_id,nivel_id', nota_tecnica: 'alumno_id,tecnica_id', entrega_regla: 'alumno_id,numero', cuota_pendiente: 'alumno_id,anio,trimestre', impreso_socio: 'alumno_id', aviso: 'id', sugerencia: 'id' };
@@ -1098,6 +1098,16 @@ document.addEventListener('click', async ev => {
       try { for (const l of ['en', 'pt']) { $('#av-t-' + l).value = await traducirMM(t, l); $('#av-x-' + l).value = x ? await traducirMM(x, l) : ''; } m.textContent = 'Revisa las traducciones antes de publicar.'; }
       catch (e) { m.textContent = 'No se pudo traducir (límite del servicio). Escribe a mano o prueba mañana.'; }
       return;
+    }
+    if (d.avtr1) {
+      const r = await sb.from('aviso').select('titulo,texto').eq('id', d.avtr1).maybeSingle(); if (r.error || !r.data) return toast('No se pudo leer el aviso.');
+      toast('Traduciendo…'); const a = r.data;
+      try {
+        const cam = { titulo_en: await traducirMM(a.titulo, 'en'), titulo_pt: await traducirMM(a.titulo, 'pt') };
+        if (a.texto) { cam.texto_en = await traducirMM(a.texto, 'en'); cam.texto_pt = await traducirMM(a.texto, 'pt'); }
+        const u = await sb.from('aviso').update(cam).eq('id', d.avtr1); if (u.error) return toast('No se pudo guardar. ¿Ejecutaste el SQL 14?');
+        toast('Aviso traducido'); return renderAlumnos();
+      } catch (e) { return toast('No se pudo traducir (límite del servicio). Prueba mañana.'); }
     }
     if ('avnuevo' in d) {
       const t = $('#av-t').value.trim(), x = $('#av-x').value.trim(); if (!t) return toast('Escribe un título.');
