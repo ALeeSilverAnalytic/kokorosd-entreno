@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v54';
+const VERSION = 'v55';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -323,7 +323,7 @@ async function cargaForo() {
 async function renderHilo(aid, alias) {
   view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
   const mae = S.perfil.rol === 'maestro'; let ms;
-  try { ms = await q(sb.from('mensaje_directo').select('*').eq('alumno_id', aid).order('creado')); sb.rpc('marcar_hilo_leido', { p_alumno: aid }); }
+  try { ms = await q(sb.from('mensaje_directo').select('*').eq('alumno_id', aid).order('creado')); await sb.rpc('marcar_hilo_leido', { p_alumno: aid }); }
   catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
   const sin = ms.filter(m => !m.leido && m.autor_id !== S.user.id).length;
   let h = `<button class="back" ${mae ? 'data-bandeja' : 'data-tab="inicio"'}>${IC.chev}${mae ? 'Mensajes de alumnos' : 'Inicio'}</button><h1 ${mae ? 'data-notr' : ''}>${mae ? esc(alias) : 'Mensajes con el maestro'}${sin ? ` <span class="badge new">${sin} sin leer</span>` : ''}</h1>`;
