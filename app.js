@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v59';
+const VERSION = 'v60';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -50,7 +50,7 @@ function imgSrc(e, i) { const p = e && e.imagenes && e.imagenes[i]; return p ? I
 window.imgFail = el => { if (el.dataset.f) return; el.dataset.f = 1; el.src = el.src.replace(IMG[0], IMG[1]); };
 const imgTag = (e, i, cls, alt) => `<img ${cls ? `class="${cls}"` : ''} alt="${esc(alt || '')}" src="${imgSrc(e, i)}" onerror="imgFail(this)">`;
 const OKHOST = /^https:\/\/(www\.)?(youtube\.com|youtu\.be|drive\.google\.com)\//;
-const rich = t => esc(t).replace(/\[([^\]]+)\]\((https:[^)\s]+|clips\/[A-Za-z0-9._-]+\.mp4)\)/g, (m, l, u) => /^clips\//.test(u) ? `<a class="vl" href="${u}" data-clip="${u}">${IC.play2}${l}</a>` : OKHOST.test(u.replace(/&amp;/g, '&')) ? `<a class="vl" href="${u}" target="_blank" rel="noopener noreferrer">${IC.play2}${l}</a>` : m);
+const rich = t => esc(t).replace(/\[([^\]]+)\]\((https:[^)\s]+|clips\/[A-Za-z0-9._-]+\.mp4)\)/g, (m, l, u) => /^clips\//.test(u) ? `<a class="vl" href="${u}" data-clip="${u}">${IC.play2}${l}</a>` : OKHOST.test(u.replace(/&amp;/g, '&')) ? `<a class="vl" href="${u}" target="_blank" rel="noopener noreferrer">${IC.play2}${l}</a>` : m).replace(/⏱ (\d{1,2}:\d{2})/g, '<span class="tmin" title="Minuto en el vídeo principal">⏱ $1</span>');
 /* reproductor de clips propios (alojados en la app) */
 function cierraClip() { const m = document.getElementById('vmodal'); if (m) m.remove(); }
 function abreClip(src, titulo) {

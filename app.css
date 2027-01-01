@@ -215,3 +215,4 @@ details.aviso>summary:focus-visible{outline:2px solid var(--accent);outline-offs
 nav.tabs button.navback{flex:0 0 58px;padding-left:0;padding-right:0}
 nav.tabs button.navback:disabled{opacity:.3}
 nav.tabs button{min-width:0}
+.tmin{display:inline-block;margin:2px 2px;padding:2px 8px;border-radius:99px;background:var(--surface2);color:var(--fg);font-size:13px;font-weight:600;white-space:nowrap}
