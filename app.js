@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v56';
+const VERSION = 'v57';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -182,9 +182,25 @@ function setNav() {
   const tabs = [['inicio', 'Inicio'], ['hoy', 'Entreno'], ['progreso', 'Mi progreso']];
   if (S.perfil && S.perfil.rol === 'maestro') tabs.push(['alumnos', 'Alumnos']);
   tabs.push(['cuenta', 'Cuenta']);
-  nav.innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" aria-current="${k === tab ? 'page' : 'false'}">${NAV[k]}${l}</button>`).join('');
-  nav.hidden = false;
+  nav.innerHTML = `<button class="navback" data-atras aria-label="Atrás">${IC.chev.replace('width="18" height="18"', 'width="24" height="24"')}Atrás</button>` + tabs.map(([k, l]) => `<button data-tab="${k}" aria-current="${k === tab ? 'page' : 'false'}">${NAV[k]}${l}</button>`).join('');
+  nav.hidden = false; paintAtras();
 }
+/* Navegación hacia atrás: pila de pantallas + historial del navegador (el botón «atrás» del móvil también funciona) */
+const NAVK = ['tab', 'open', 'back', 'info', 'extarea', 'foro', 'hilo', 'bandeja', 'hilomae', 'vids', 'exam', 'prog', 'niv', 'alumno', 'alumnos'];
+let rutaActual = { tab: 'inicio' }; const pila = [];
+function paintAtras() { const b = document.querySelector('[data-atras]'); if (b) b.disabled = !pila.length; }
+function navReset() { pila.length = 0; rutaActual = { tab: 'inicio' }; paintAtras(); }
+function navPush(d) {
+  const nueva = { ...d }; if (JSON.stringify(nueva) === JSON.stringify(rutaActual)) return;
+  pila.push({ r: rutaActual, sc: view.scrollTop }); rutaActual = nueva; try { history.pushState({ kk: pila.length }, ''); } catch (e) {} paintAtras();
+}
+function navAtras() {
+  const p = pila.pop(); if (!p) return; rutaActual = p.r; paintAtras();
+  const b = document.createElement('button'); Object.entries(p.r).forEach(([k, v]) => b.dataset[k] = v); b.dataset.navback = '1'; b.hidden = true;
+  document.body.appendChild(b); b.click(); b.remove();
+  [250, 700].forEach(t => setTimeout(() => { view.scrollTop = p.sc; }, t));
+}
+window.addEventListener('popstate', () => { if (pila.length) navAtras(); });
 const langSel = () => `<div class="langsel" data-notr>${Object.entries(I18N.LANGS).map(([k, n]) => `<button type="button" data-lang="${k}" aria-pressed="${k === I18N.L}">${n}</button>`).join('')}</div>`;
 function showLogin(msg) {
   clearInterval(animT); nav.hidden = true; S.user = null; S.perfil = null; paintWho();
@@ -216,7 +232,7 @@ async function afterLogin(user) {
   S.perfil = perfil; paintWho();
   if (perfil.debe_cambiar_clave) return showForceChange();
   try { await loadAll(); } catch (e) { return showError(e); }
-  tab = 'inicio'; setNav(); go('inicio'); flush();
+  tab = 'inicio'; navReset(); setNav(); go('inicio'); flush();
 }
 function showForceChange(msg) {
   nav.hidden = true;
@@ -1080,6 +1096,8 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('a')) return;
   const b = ev.target.closest('button, [data-tec], [data-extec], [data-bgo]'); if (!b) return;
   const d = b.dataset;
+  if ('atras' in d) { if (pila.length) { try { history.back(); } catch (e) { navAtras(); } } return; }
+  if (!('navback' in d) && NAVK.some(k => k in d)) navPush(d);
   try {
     if (d.vrate) { const v = document.querySelector('#vmodal video'); if (v) v.playbackRate = +d.vrate; document.querySelectorAll('[data-vrate]').forEach(x => x.classList.toggle('on', x === b)); return; }
     if ('vclose' in d) return cierraClip();

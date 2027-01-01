@@ -39,6 +39,7 @@
     'El maestro te ha silenciado: puedes leer pero no escribir.': ['The teacher has muted you: you can read but not write.', 'O mestre silenciou-te: podes ler mas não escrever.'], 'Este hilo es privado: solo lo vemos tú y el maestro. Si quieres hablar con todos, usa el Foro.': ['This thread is private: only you and the teacher can see it. To talk to everyone, use the Forum.', 'Esta conversa é privada: só tu e o mestre a veem. Se queres falar com todos, usa o Fórum.'],
     'Escribir a un alumno': ['Write to a student', 'Escrever a um aluno'], 'Abrir hilo': ['Open thread', 'Abrir conversa'], 'Elige…': ['Choose…', 'Escolhe…'], 'Elige un alumno.': ['Choose a student.', 'Escolhe um aluno.'], 'No se pudo enviar.': ['Could not send.', 'Não foi possível enviar.'], 'No se pudo guardar.': ['Could not save.', 'Não foi possível guardar.'],
     'Demasiado rápido: espera un momento.': ['Too fast: wait a moment.', 'Demasiado depressa: espera um momento.'], '¿Silenciar a este alumno en el foro?': ['Mute this student in the forum?', 'Silenciar este aluno no fórum?'],
+    'Atrás': ['Back', 'Voltar'],
     'Idioma': ['Language', 'Idioma'], 'Maestro': ['Teacher', 'Mestre'], 'Alumno': ['Student', 'Aluno'], 'Repítela': ['Repeat it', 'Repete-a'],
     // inicio
     'Avisos': ['Notices', 'Avisos'], 'Programas técnicos': ['Technical programs', 'Programas técnicos'], 'Buscar técnica en todos los cintos…': ['Search a technique in all belts…', 'Pesquisar técnica em todos os cintos…'],

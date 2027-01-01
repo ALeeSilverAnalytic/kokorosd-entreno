@@ -212,3 +212,6 @@ details.aviso>summary:focus-visible{outline:2px solid var(--accent);outline-offs
 .vblock{position:absolute;top:0;right:0;width:72px;height:72px}
 .vwrap:fullscreen{border-radius:0;height:100%}.vwrap:fullscreen iframe{width:100%;height:100%;transform:none}
 .vwrap:-webkit-full-screen{border-radius:0;height:100%}.vwrap:-webkit-full-screen iframe{width:100%;height:100%;transform:none}
+nav.tabs button.navback{flex:0 0 58px;padding-left:0;padding-right:0}
+nav.tabs button.navback:disabled{opacity:.3}
+nav.tabs button{min-width:0}
