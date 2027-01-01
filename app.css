@@ -2,7 +2,7 @@
 /* Concepto: app de bolsillo, una columna, oscura como la piedra del logo. Rojo del sello solo para lo accionable y lo recomendado por el maestro. */
 :root{
   --bg:#121217; --surface:#1b1b23; --surface2:#25252f; --line:#32323e;
-  --fg:#ecebf0; --muted:#a09fad; --accent:#e5503a; --accent-solid:#b3170a; --accent-fg:#ffffff;
+  --fg:#ecebf0; --muted:#a09fad; --accent:#a32238; --accent-solid:#a32238; --accent-fg:#ffffff;
   --ok:#62c48f; --info:#3b82d6; --paper:#ffffff;
   --logo-white:block; --logo-red:none;
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
@@ -11,11 +11,11 @@
 }
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
   --bg:#f2f1f4; --surface:#ffffff; --surface2:#e9e8ee; --line:#d6d5dd;
-  --fg:#1a1a22; --muted:#5f5e6c; --accent:#a40e00; --accent-solid:#a40e00; --ok:#1f8a55; --info:#1f66b8;
+  --fg:#1a1a22; --muted:#5f5e6c; --accent:#a32238; --accent-solid:#a32238; --ok:#1f8a55; --info:#1f66b8;
   --logo-white:none; --logo-red:block; color-scheme:light;}}
 :root[data-theme="light"]{
   --bg:#f2f1f4; --surface:#ffffff; --surface2:#e9e8ee; --line:#d6d5dd;
-  --fg:#1a1a22; --muted:#5f5e6c; --accent:#a40e00; --accent-solid:#a40e00; --ok:#1f8a55;
+  --fg:#1a1a22; --muted:#5f5e6c; --accent:#a32238; --accent-solid:#a32238; --ok:#1f8a55;
   --logo-white:none; --logo-red:block; color-scheme:light;}
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -112,7 +112,7 @@ a{color:var(--accent)}
 .stu{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
 .stu .tx{flex:1;min-width:0}.stu b{font-weight:600;font-size:17px}.stu span.s{display:block;font-size:13px;color:var(--muted)}
 .badge{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--surface2);color:var(--muted);margin-left:6px;white-space:nowrap}
-.badge.new{background:rgba(229,58,40,.32);border:1px solid var(--accent);color:var(--fg);font-family:var(--f-body);font-size:12px;font-weight:700;vertical-align:middle}
+.badge.new{background:rgba(163,34,56,.38);border:1px solid var(--accent);color:var(--fg);font-family:var(--f-body);font-size:12px;font-weight:700;vertical-align:middle}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
 .tog .tx{flex:1;min-width:0;font-size:15px}.tog .tx small{display:block;color:var(--muted);font-size:12px}
 .tog .sw{flex:none;font-size:13px;font-weight:600;padding:6px 10px;border-radius:99px;background:var(--surface2);color:var(--muted)}
