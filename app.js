@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v55';
+const VERSION = 'v56';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -294,12 +294,9 @@ async function traducirMM(txt, l) {
 /* ───────── foro y mensajes directos ───────── */
 const fechaHora = t => new Date(t).toLocaleString(I18N.locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function pintaAtajos() {
-  try {
-    const [dm, fo] = await Promise.all([
-      sb.from('mensaje_directo').select('id', { count: 'exact', head: true }).eq('leido', false).neq('autor_id', S.user.id),
-      sb.from('foro_mensaje').select('id', { count: 'exact', head: true }).gt('creado', lsGet('kk_foro_vis', '1970-01-01T00:00:00Z')).neq('autor_id', S.user.id)]);
-    [['bdg-dm', dm.count], ['bdg-foro', fo.count]].forEach(([id, n]) => { const e = document.getElementById(id); if (e && n) { e.textContent = n + (id === 'bdg-foro' ? ' nuevos' : ' sin leer'); e.hidden = false; } });
-  } catch (e) {}
+  const pon = (id, n, txt) => { const e = document.getElementById(id); if (e && n) { e.textContent = n + txt; e.hidden = false; } };
+  try { const r = await q(sb.from('mensaje_directo').select('id').eq('leido', false).neq('autor_id', S.user.id).limit(99)); pon('bdg-dm', r.length, ' sin leer'); } catch (e) {}
+  try { const r = await q(sb.from('foro_mensaje').select('id').gt('creado', lsGet('kk_foro_vis', '1970-01-01T00:00:00Z')).neq('autor_id', S.user.id).limit(99)); pon('bdg-foro', r.length, ' nuevos'); } catch (e) {}
 }
 async function renderForo() {
   view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
@@ -814,7 +811,7 @@ async function renderInicio() {
   let h = `<h1>Hola, ${esc(S.perfil.alias)}</h1>` + '<div data-busrest>';
   if (P.avisos.length) h += `<h2 style="margin:18px 0 8px">Avisos</h2>` + P.avisos.map(a => `<details class="panel aviso"><summary><small class="muted">${dateEs(a.creado.slice(0, 10))}</small><b>${esc(I18N.pick(a, 'titulo'))}</b></summary>${a.texto ? `<p style="margin:8px 0 0;white-space:pre-wrap">${esc(I18N.pick(a, 'texto'))}</p>` : ''}</details>`).join('');
   const mae0 = S.perfil.rol === 'maestro';
-  h += `</div><div class="pgrid" style="margin-top:18px"><button class="pcard" data-foro><b>Foro</b><small>Todos los socios <span class="badge new" id="bdg-foro" hidden></span></small></button><button class="pcard" ${mae0 ? 'data-bandeja' : 'data-hilo'}><b>${mae0 ? 'Mensajes de alumnos' : 'Mensajes con el maestro'}</b><small>${mae0 ? 'Hilos individuales' : 'Hilo privado'} <span class="badge new" id="bdg-dm" hidden></span></small></button></div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
+  h += `</div><div class="pgrid" style="margin-top:18px"><button class="pcard" data-foro><b>Foro</b> <span class="badge new" id="bdg-foro" hidden></span><small>Todos los socios</small></button><button class="pcard" ${mae0 ? 'data-bandeja' : 'data-hilo'}><b>${mae0 ? 'Mensajes de alumnos' : 'Mensajes con el maestro'}</b> <span class="badge new" id="bdg-dm" hidden></span><small>${mae0 ? 'Hilos individuales' : 'Hilo privado'}</small></button></div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
     const ns = P.nivs.filter(n => n.programa_id === p.id), all = ns.flatMap(n => tecsDe(n.id)), g = P.grados[p.id];
     return `<button class="pcard${ns.length ? '' : ' soon'}" ${ns.length ? `data-prog="${p.id}"` : 'disabled'}><b>${esc(p.nombre)}</b><small>${ns.length ? esc(g ? g.nombre : (GRADOS_TXT[p.slug] && P.gtxt[p.id]) || 'Sin grado asignado') : 'Próximamente'}</small>${ns.length ? `<span class="prog"><i style="width:${all.length ? nDom(all) / all.length * 100 : 0}%"></i></span><small>${nDom(all)} de ${all.length} técnicas</small>` : ''}</button>`;
   }).join('') + `</div>`;
