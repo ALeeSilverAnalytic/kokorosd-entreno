@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v51';
+const VERSION = 'v52';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -769,7 +769,7 @@ async function renderInicio() {
     ? `<button class="pcard wide" data-tab="hoy"><span class="tx"><b>${esc(rut.nombre)}</b><small>${esc(diaLabel(dia))} · ${esc(dia.nombre)}</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`
     : `<div class="panel" style="margin:0"><p class="muted" style="margin:0">Aún no tienes rutina asignada.</p></div>`);
   h += `<h2 style="margin:22px 0 8px">Tú en la escuela</h2><div id="escuela-card">` + escuelaCard() + `</div>`;
-  h += `<h2 style="margin:22px 0 8px">Info general</h2>` + P.infos.map(i => `<button class="pcard wide" data-info="${esc(i.slug)}"><span class="tx"><b>${esc(i.titulo)}</b></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`).join('');
+  h += `<h2 style="margin:22px 0 8px">Info general</h2>` + P.infos.map(i => `<button class="pcard wide" data-info="${esc(i.slug)}"><span class="tx"><b data-notr>${esc(infoTit(i))}</b></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`).join('');
   h += `<h2 style="margin:22px 0 8px">Sugerencias para la app</h2><div id="sug-card"></div></div>`;
   view.innerHTML = h;
   pintaSug();
@@ -787,6 +787,7 @@ async function pintaSug(msg) {
   box.innerHTML = (mae ? '' : `<div class="panel" style="margin:0 0 10px"><textarea id="sug-txt" maxlength="500" rows="3" placeholder="¿Qué mejorarías o echas en falta en la app?" style="width:100%"></textarea><button class="btn sm" data-sugsend style="margin-top:8px">Enviar sugerencia</button><small class="muted" style="display:block;margin-top:6px">Máx. 500 caracteres. La lee el maestro.</small></div>`)
     + (err ? '<small class="muted">No se pudieron cargar las sugerencias.</small>' : lista.length ? `<div class="panel" style="margin:0">${mae ? '' : '<small class="muted">Tus últimas sugerencias</small>'}${lista.map(item).join('')}</div>` : mae ? '<small class="muted">Aún no hay sugerencias.</small>' : '');
 }
+const infoTit = i => { const x = window.I18N_INFO && I18N_INFO[i.slug] && I18N_INFO[i.slug][I18N.L]; return x ? x.t : i.titulo; };
 async function renderInfo(slug) {
   view.innerHTML = '<div class="loading">Cargando…</div>';
   const r = await q(sb.from('info_pagina').select('*').eq('slug', slug));
