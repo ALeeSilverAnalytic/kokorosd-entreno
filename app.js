@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v53';
+const VERSION = 'v54';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -325,7 +325,8 @@ async function renderHilo(aid, alias) {
   const mae = S.perfil.rol === 'maestro'; let ms;
   try { ms = await q(sb.from('mensaje_directo').select('*').eq('alumno_id', aid).order('creado')); sb.rpc('marcar_hilo_leido', { p_alumno: aid }); }
   catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
-  let h = `<button class="back" ${mae ? 'data-bandeja' : 'data-tab="inicio"'}>${IC.chev}${mae ? 'Mensajes de alumnos' : 'Inicio'}</button><h1 ${mae ? 'data-notr' : ''}>${mae ? esc(alias) : 'Mensajes con el maestro'}</h1>`;
+  const sin = ms.filter(m => !m.leido && m.autor_id !== S.user.id).length;
+  let h = `<button class="back" ${mae ? 'data-bandeja' : 'data-tab="inicio"'}>${IC.chev}${mae ? 'Mensajes de alumnos' : 'Inicio'}</button><h1 ${mae ? 'data-notr' : ''}>${mae ? esc(alias) : 'Mensajes con el maestro'}${sin ? ` <span class="badge new">${sin} sin leer</span>` : ''}</h1>`;
   if (!mae) h += '<p class="muted" style="margin:4px 0 12px">Este hilo es privado: solo lo vemos tú y el maestro. Si quieres hablar con todos, usa el Foro.</p>';
   h += ms.length ? ms.map(m => { const mio = m.autor_id === S.user.id; return `<div class="panel" style="margin:0 0 8px;max-width:88%;${mio ? 'margin-left:auto;border-color:var(--accent)' : ''}"><div style="white-space:pre-wrap" data-notr>${esc(m.texto)}</div><small class="muted">${fechaHora(m.creado)}</small></div>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes en este hilo.</p></div>';
   h += `<div class="panel"><textarea id="hi-x" maxlength="1000" rows="3" class="ta" placeholder="Escribe un mensaje…"></textarea><button class="btn sm" style="margin-top:8px" data-hilosend="${aid}" data-al="${esc(alias || '')}">Enviar</button></div>`;
@@ -337,10 +338,11 @@ async function renderBandeja() {
   catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
   const al = Object.fromEntries(ps.map(p => [p.id, p.alias])), hilos = {};
   ms.forEach(m => { const t = hilos[m.alumno_id] = hilos[m.alumno_id] || { last: m, sin: 0 }; if (!m.leido && m.autor_id === m.alumno_id) t.sin++; });
-  let h = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>Mensajes de alumnos</h1>`;
+  const total = Object.values(hilos).reduce((s, t) => s + t.sin, 0);
+  let h = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>Mensajes de alumnos${total ? ` <span class="badge new">${total} sin leer</span>` : ''}</h1>`;
   h += `<div class="panel"><div class="field"><label for="bj-sel">Escribir a un alumno</label><select id="bj-sel" class="sel"><option value="">Elige…</option>${ps.filter(p => p.rol === 'alumno' && p.activo).map(p => `<option value="${p.id}" data-notr>${esc(p.alias)}</option>`).join('')}</select></div><button class="btn sm" data-bjnuevo>Abrir hilo</button></div>`;
   const ids = Object.keys(hilos).sort((a, b) => hilos[b].last.creado.localeCompare(hilos[a].last.creado));
-  h += ids.length ? ids.map(id => { const t = hilos[id]; return `<button class="pcard wide" data-hilomae="${id}" data-al="${esc(al[id] || '?')}"><span class="tx"><b data-notr>${esc(al[id] || '?')}${t.sin ? ` <span class="badge">${t.sin}</span>` : ''}</b><small data-notr>${esc((t.last.autor_id === id ? '' : '→ ') + t.last.texto.slice(0, 70))}</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay hilos.</p></div>';
+  h += ids.length ? ids.map(id => { const t = hilos[id]; return `<button class="pcard wide" data-hilomae="${id}" data-al="${esc(al[id] || '?')}"><span class="tx"><b data-notr>${esc(al[id] || '?')}${t.sin ? ` <span class="badge new">${t.sin} sin leer</span>` : ''}</b><small data-notr>${esc((t.last.autor_id === id ? '' : '→ ') + t.last.texto.slice(0, 70))}</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay hilos.</p></div>';
   view.innerHTML = h; view.scrollTop = 0;
 }
 /* ───────── vídeos explicados de clase ───────── */
@@ -812,7 +814,7 @@ async function renderInicio() {
   let h = `<h1>Hola, ${esc(S.perfil.alias)}</h1>` + '<div data-busrest>';
   if (P.avisos.length) h += `<h2 style="margin:18px 0 8px">Avisos</h2>` + P.avisos.map(a => `<details class="panel aviso"><summary><small class="muted">${dateEs(a.creado.slice(0, 10))}</small><b>${esc(I18N.pick(a, 'titulo'))}</b></summary>${a.texto ? `<p style="margin:8px 0 0;white-space:pre-wrap">${esc(I18N.pick(a, 'texto'))}</p>` : ''}</details>`).join('');
   const mae0 = S.perfil.rol === 'maestro';
-  h += `</div><div class="pgrid" style="margin-top:18px"><button class="pcard" data-foro><b>Foro</b><small>Todos los socios <span class="badge" id="bdg-foro" hidden></span></small></button><button class="pcard" ${mae0 ? 'data-bandeja' : 'data-hilo'}><b>${mae0 ? 'Mensajes de alumnos' : 'Mensajes con el maestro'}</b><small>${mae0 ? 'Hilos individuales' : 'Hilo privado'} <span class="badge" id="bdg-dm" hidden></span></small></button></div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
+  h += `</div><div class="pgrid" style="margin-top:18px"><button class="pcard" data-foro><b>Foro</b><small>Todos los socios <span class="badge new" id="bdg-foro" hidden></span></small></button><button class="pcard" ${mae0 ? 'data-bandeja' : 'data-hilo'}><b>${mae0 ? 'Mensajes de alumnos' : 'Mensajes con el maestro'}</b><small>${mae0 ? 'Hilos individuales' : 'Hilo privado'} <span class="badge new" id="bdg-dm" hidden></span></small></button></div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
     const ns = P.nivs.filter(n => n.programa_id === p.id), all = ns.flatMap(n => tecsDe(n.id)), g = P.grados[p.id];
     return `<button class="pcard${ns.length ? '' : ' soon'}" ${ns.length ? `data-prog="${p.id}"` : 'disabled'}><b>${esc(p.nombre)}</b><small>${ns.length ? esc(g ? g.nombre : (GRADOS_TXT[p.slug] && P.gtxt[p.id]) || 'Sin grado asignado') : 'Próximamente'}</small>${ns.length ? `<span class="prog"><i style="width:${all.length ? nDom(all) / all.length * 100 : 0}%"></i></span><small>${nDom(all)} de ${all.length} técnicas</small>` : ''}</button>`;
   }).join('') + `</div>`;
