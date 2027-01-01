@@ -32,6 +32,13 @@
     '⛶ Pantalla completa': ['⛶ Full screen', '⛶ Ecrã inteiro'], 'Tu móvil no permite pantalla completa aquí': ['Your phone does not allow full screen here', 'O teu telemóvel não permite ecrã inteiro aqui'],
     'Editar': ['Edit', 'Editar'],
     'Traduciendo…': ['Translating…', 'A traduzir…'], 'Aviso traducido': ['Notice translated', 'Aviso traduzido'],
+    'Foro': ['Forum', 'Fórum'], 'Todos los socios': ['All members', 'Todos os sócios'], 'Mensajes con el maestro': ['Messages with the teacher', 'Mensagens com o mestre'], 'Mensajes de alumnos': ['Student messages', 'Mensagens dos alunos'], 'Hilo privado': ['Private thread', 'Conversa privada'], 'Hilos individuales': ['Individual threads', 'Conversas individuais'],
+    'Aquí escribimos todos los socios y se ve solo el alias. Respeto ante todo: rigen las normas de la escuela. El maestro puede ocultar mensajes y silenciar.': ['All members write here and only the alias is shown. Respect above all: the school rules apply. The teacher can hide messages and mute members.', 'Aqui escrevemos todos os sócios e só se vê o alias. Respeito acima de tudo: valem as normas da escola. O mestre pode ocultar mensagens e silenciar.'],
+    'Escribe un mensaje…': ['Write a message…', 'Escreve uma mensagem…'], 'Enviar': ['Send', 'Enviar'], 'Actualizar': ['Refresh', 'Atualizar'], 'Silenciados:': ['Muted:', 'Silenciados:'], 'Ocultar': ['Hide', 'Ocultar'], 'Mostrar': ['Show', 'Mostrar'], 'Silenciar': ['Mute', 'Silenciar'],
+    'Aún no hay mensajes. Escribe el primero.': ['No messages yet. Write the first one.', 'Ainda não há mensagens. Escreve a primeira.'], 'Aún no hay mensajes en este hilo.': ['No messages in this thread yet.', 'Ainda não há mensagens nesta conversa.'], 'Aún no hay hilos.': ['No threads yet.', 'Ainda não há conversas.'],
+    'El maestro te ha silenciado: puedes leer pero no escribir.': ['The teacher has muted you: you can read but not write.', 'O mestre silenciou-te: podes ler mas não escrever.'], 'Este hilo es privado: solo lo vemos tú y el maestro. Si quieres hablar con todos, usa el Foro.': ['This thread is private: only you and the teacher can see it. To talk to everyone, use the Forum.', 'Esta conversa é privada: só tu e o mestre a veem. Se queres falar com todos, usa o Fórum.'],
+    'Escribir a un alumno': ['Write to a student', 'Escrever a um aluno'], 'Abrir hilo': ['Open thread', 'Abrir conversa'], 'Elige…': ['Choose…', 'Escolhe…'], 'Elige un alumno.': ['Choose a student.', 'Escolhe um aluno.'], 'No se pudo enviar.': ['Could not send.', 'Não foi possível enviar.'], 'No se pudo guardar.': ['Could not save.', 'Não foi possível guardar.'],
+    'Demasiado rápido: espera un momento.': ['Too fast: wait a moment.', 'Demasiado depressa: espera um momento.'], '¿Silenciar a este alumno en el foro?': ['Mute this student in the forum?', 'Silenciar este aluno no fórum?'],
     'Idioma': ['Language', 'Idioma'], 'Maestro': ['Teacher', 'Mestre'], 'Alumno': ['Student', 'Aluno'], 'Repítela': ['Repeat it', 'Repete-a'],
     // inicio
     'Avisos': ['Notices', 'Avisos'], 'Programas técnicos': ['Technical programs', 'Programas técnicos'], 'Buscar técnica en todos los cintos…': ['Search a technique in all belts…', 'Pesquisar técnica em todos os cintos…'],
@@ -123,6 +130,7 @@
   // Patrones para textos con datos variables. [expresión, en, pt] ($1, $2… son los grupos)
   const P = [
     [/^Día (\d+)$/, 'Day $1', 'Dia $1'], [/^Faltan (\d+) días$/, '$1 days left', 'Faltam $1 dias'], [/^(\d+) tareas en el plan$/, '$1 tasks in the plan', '$1 tarefas no plano'],
+    [/^(\d+) nuevos$/, '$1 new', '$1 novos'], [/^(\d+) sin leer$/, '$1 unread', '$1 por ler'],
     [/^Hola, (.+)$/, 'Hello, $1', 'Olá, $1'],
     [/^Faltan (\d+) días?$/, '$1 days left', 'Faltam $1 dias'], [/^faltan (\d+) días?$/, '$1 days left', 'faltam $1 dias'], [/^Falta 1 día$/, '1 day left', 'Falta 1 dia'],
     [/^(\d+) tareas en el plan$/, '$1 tasks in the plan', '$1 tarefas no plano'], [/^(\d+) de (\d+) técnicas$/, '$1 of $2 techniques', '$1 de $2 técnicas'], [/^(\d+) de (\d+) hechos$/, '$1 of $2 done', '$1 de $2 feitos'],

@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v52';
+const VERSION = 'v53';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -290,6 +290,58 @@ async function traducirMM(txt, l) {
     out.push(j.responseData.translatedText);
   }
   return out.join('\n');
+}
+/* ───────── foro y mensajes directos ───────── */
+const fechaHora = t => new Date(t).toLocaleString(I18N.locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function pintaAtajos() {
+  try {
+    const [dm, fo] = await Promise.all([
+      sb.from('mensaje_directo').select('id', { count: 'exact', head: true }).eq('leido', false).neq('autor_id', S.user.id),
+      sb.from('foro_mensaje').select('id', { count: 'exact', head: true }).gt('creado', lsGet('kk_foro_vis', '1970-01-01T00:00:00Z')).neq('autor_id', S.user.id)]);
+    [['bdg-dm', dm.count], ['bdg-foro', fo.count]].forEach(([id, n]) => { const e = document.getElementById(id); if (e && n) { e.textContent = n + (id === 'bdg-foro' ? ' nuevos' : ' sin leer'); e.hidden = false; } });
+  } catch (e) {}
+}
+async function renderForo() {
+  view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
+  const mae = S.perfil.rol === 'maestro'; let sil = [], nombres = {};
+  try { sil = await q(sb.from('foro_silencio').select('alumno_id')); if (mae && sil.length) (await q(sb.from('perfil').select('id,alias').in('id', sil.map(x => x.alumno_id)))).forEach(p => nombres[p.id] = p.alias); }
+  catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
+  const yo = sil.some(x => x.alumno_id === S.user.id);
+  let h = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>Foro</h1><p class="muted" style="margin:4px 0 12px">Aquí escribimos todos los socios y se ve solo el alias. Respeto ante todo: rigen las normas de la escuela. El maestro puede ocultar mensajes y silenciar.</p>`;
+  h += yo ? '<div class="panel"><p class="muted" style="margin:0">El maestro te ha silenciado: puedes leer pero no escribir.</p></div>'
+    : `<div class="panel"><textarea id="fo-x" maxlength="1000" rows="3" class="ta" placeholder="Escribe un mensaje…"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-forosend>Enviar</button><button class="btn alt sm" data-fororef>Actualizar</button></div></div>`;
+  if (mae && sil.length) h += `<div class="panel"><small class="muted">Silenciados:</small> ${sil.map(x => `<button class="btn alt sm" style="width:auto" data-forounmute="${x.alumno_id}" data-notr>${esc(nombres[x.alumno_id] || '…')} ✕</button>`).join(' ')}</div>`;
+  h += '<div id="fo-list"></div>'; view.innerHTML = h; view.scrollTop = 0;
+  await cargaForo(); animT = setInterval(() => { if (document.getElementById('fo-list')) cargaForo(); else clearInterval(animT); }, 30000);
+}
+async function cargaForo() {
+  const box = document.getElementById('fo-list'); if (!box) return; const mae = S.perfil.rol === 'maestro';
+  let ms; try { ms = await q(sb.from('foro_mensaje').select('*').order('creado', { ascending: false }).limit(100)); } catch (e) { return; }
+  lsSet('kk_foro_vis', new Date().toISOString());
+  box.innerHTML = ms.length ? ms.map(m => `<div class="panel" style="margin:0 0 8px${m.oculto ? ';opacity:.5' : ''}"><div><b data-notr>${esc(m.alias)}</b>${m.rol === 'maestro' ? ' · maestro' : ''} <small class="muted">${fechaHora(m.creado)}</small></div><div style="white-space:pre-wrap;margin-top:4px" data-notr>${esc(m.texto)}</div>${mae ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" style="width:auto" data-forohide="${m.id}" data-v="${m.oculto ? 0 : 1}">${m.oculto ? 'Mostrar' : 'Ocultar'}</button>${m.rol === 'maestro' ? '' : `<button class="btn alt sm" style="width:auto" data-foromute="${m.autor_id}">Silenciar</button>`}</div>` : ''}</div>`).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes. Escribe el primero.</p></div>';
+}
+async function renderHilo(aid, alias) {
+  view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
+  const mae = S.perfil.rol === 'maestro'; let ms;
+  try { ms = await q(sb.from('mensaje_directo').select('*').eq('alumno_id', aid).order('creado')); sb.rpc('marcar_hilo_leido', { p_alumno: aid }); }
+  catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
+  let h = `<button class="back" ${mae ? 'data-bandeja' : 'data-tab="inicio"'}>${IC.chev}${mae ? 'Mensajes de alumnos' : 'Inicio'}</button><h1 ${mae ? 'data-notr' : ''}>${mae ? esc(alias) : 'Mensajes con el maestro'}</h1>`;
+  if (!mae) h += '<p class="muted" style="margin:4px 0 12px">Este hilo es privado: solo lo vemos tú y el maestro. Si quieres hablar con todos, usa el Foro.</p>';
+  h += ms.length ? ms.map(m => { const mio = m.autor_id === S.user.id; return `<div class="panel" style="margin:0 0 8px;max-width:88%;${mio ? 'margin-left:auto;border-color:var(--accent)' : ''}"><div style="white-space:pre-wrap" data-notr>${esc(m.texto)}</div><small class="muted">${fechaHora(m.creado)}</small></div>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes en este hilo.</p></div>';
+  h += `<div class="panel"><textarea id="hi-x" maxlength="1000" rows="3" class="ta" placeholder="Escribe un mensaje…"></textarea><button class="btn sm" style="margin-top:8px" data-hilosend="${aid}" data-al="${esc(alias || '')}">Enviar</button></div>`;
+  view.innerHTML = h; view.scrollTop = view.scrollHeight;
+}
+async function renderBandeja() {
+  view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
+  let ms, ps; try { ms = await qAll(() => sb.from('mensaje_directo').select('alumno_id,autor_id,texto,leido,creado').order('creado', { ascending: false })); ps = await q(sb.from('perfil').select('id,alias,rol,activo').order('alias')); }
+  catch (e) { view.innerHTML = '<div class="panel"><p class="muted" style="margin:0">No se pudo cargar. Comprueba tu conexión.</p></div>'; return; }
+  const al = Object.fromEntries(ps.map(p => [p.id, p.alias])), hilos = {};
+  ms.forEach(m => { const t = hilos[m.alumno_id] = hilos[m.alumno_id] || { last: m, sin: 0 }; if (!m.leido && m.autor_id === m.alumno_id) t.sin++; });
+  let h = `<button class="back" data-tab="inicio">${IC.chev}Inicio</button><h1>Mensajes de alumnos</h1>`;
+  h += `<div class="panel"><div class="field"><label for="bj-sel">Escribir a un alumno</label><select id="bj-sel" class="sel"><option value="">Elige…</option>${ps.filter(p => p.rol === 'alumno' && p.activo).map(p => `<option value="${p.id}" data-notr>${esc(p.alias)}</option>`).join('')}</select></div><button class="btn sm" data-bjnuevo>Abrir hilo</button></div>`;
+  const ids = Object.keys(hilos).sort((a, b) => hilos[b].last.creado.localeCompare(hilos[a].last.creado));
+  h += ids.length ? ids.map(id => { const t = hilos[id]; return `<button class="pcard wide" data-hilomae="${id}" data-al="${esc(al[id] || '?')}"><span class="tx"><b data-notr>${esc(al[id] || '?')}${t.sin ? ` <span class="badge">${t.sin}</span>` : ''}</b><small data-notr>${esc((t.last.autor_id === id ? '' : '→ ') + t.last.texto.slice(0, 70))}</small></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay hilos.</p></div>';
+  view.innerHTML = h; view.scrollTop = 0;
 }
 /* ───────── vídeos explicados de clase ───────── */
 let vidsSync = false;
@@ -759,7 +811,8 @@ async function renderInicio() {
   const rut = S.rutinas.find(r => r.id === S.sel.r) || S.rutinas[0], bl = rut ? bloquesDe(rut.id) : [], dia = bl.find(b => b.id === S.sel.b) || bl[0];
   let h = `<h1>Hola, ${esc(S.perfil.alias)}</h1>` + '<div data-busrest>';
   if (P.avisos.length) h += `<h2 style="margin:18px 0 8px">Avisos</h2>` + P.avisos.map(a => `<details class="panel aviso"><summary><small class="muted">${dateEs(a.creado.slice(0, 10))}</small><b>${esc(I18N.pick(a, 'titulo'))}</b></summary>${a.texto ? `<p style="margin:8px 0 0;white-space:pre-wrap">${esc(I18N.pick(a, 'texto'))}</p>` : ''}</details>`).join('');
-  h += `</div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
+  const mae0 = S.perfil.rol === 'maestro';
+  h += `</div><div class="pgrid" style="margin-top:18px"><button class="pcard" data-foro><b>Foro</b><small>Todos los socios <span class="badge" id="bdg-foro" hidden></span></small></button><button class="pcard" ${mae0 ? 'data-bandeja' : 'data-hilo'}><b>${mae0 ? 'Mensajes de alumnos' : 'Mensajes con el maestro'}</b><small>${mae0 ? 'Hilos individuales' : 'Hilo privado'} <span class="badge" id="bdg-dm" hidden></span></small></button></div><h2 style="margin:22px 0 8px">Programas técnicos</h2>` + busBox('g', 'Buscar técnica en todos los cintos…') + `<div data-busrest><div class="pgrid">` + P.progs.map(p => {
     const ns = P.nivs.filter(n => n.programa_id === p.id), all = ns.flatMap(n => tecsDe(n.id)), g = P.grados[p.id];
     return `<button class="pcard${ns.length ? '' : ' soon'}" ${ns.length ? `data-prog="${p.id}"` : 'disabled'}><b>${esc(p.nombre)}</b><small>${ns.length ? esc(g ? g.nombre : (GRADOS_TXT[p.slug] && P.gtxt[p.id]) || 'Sin grado asignado') : 'Próximamente'}</small>${ns.length ? `<span class="prog"><i style="width:${all.length ? nDom(all) / all.length * 100 : 0}%"></i></span><small>${nDom(all)} de ${all.length} técnicas</small>` : ''}</button>`;
   }).join('') + `</div>`;
@@ -772,7 +825,7 @@ async function renderInicio() {
   h += `<h2 style="margin:22px 0 8px">Info general</h2>` + P.infos.map(i => `<button class="pcard wide" data-info="${esc(i.slug)}"><span class="tx"><b data-notr>${esc(infoTit(i))}</b></span>${IC.chev.replace('M15 18l-6-6 6-6', 'M9 18l6-6-6-6')}</button>`).join('');
   h += `<h2 style="margin:22px 0 8px">Sugerencias para la app</h2><div id="sug-card"></div></div>`;
   view.innerHTML = h;
-  pintaSug();
+  pintaSug(); pintaAtajos();
   if (S.perfil.rol === 'maestro') sincronizarVideos(true);
 }
 async function pintaSug(msg) {
@@ -1149,6 +1202,17 @@ document.addEventListener('click', async ev => {
     if (d.extec) return exToggleTec(d.ex, d.extec, d.extarea);
     if (d.exnb) { const bx = document.getElementById('exnb-' + d.exnb); bx.hidden = !bx.hidden; b.setAttribute('aria-expanded', !bx.hidden); if (!bx.hidden) bx.querySelector('textarea').focus(); return; }
     if (d.extarea) return renderExamenTarea(d.ex, d.extarea);
+    if ('foro' in d) return renderForo();
+    if ('fororef' in d) return cargaForo();
+    if ('forosend' in d) { const x = $('#fo-x').value.trim(); if (!x) return; const r = await sb.from('foro_mensaje').insert({ autor_id: S.user.id, texto: x }); if (r.error) return toast(/r[aá]pido/.test(r.error.message) ? 'Demasiado rápido: espera un momento.' : 'No se pudo enviar.'); $('#fo-x').value = ''; return cargaForo(); }
+    if (d.forohide) { const r = await sb.from('foro_mensaje').update({ oculto: d.v === '1' }).eq('id', d.forohide); if (r.error) return toast('No se pudo guardar.'); return cargaForo(); }
+    if (d.foromute) { if (!confirm(I18N.tr('¿Silenciar a este alumno en el foro?'))) return; const r = await sb.from('foro_silencio').upsert({ alumno_id: d.foromute }); if (r.error) return toast('No se pudo guardar.'); return renderForo(); }
+    if (d.forounmute) { const r = await sb.from('foro_silencio').delete().eq('alumno_id', d.forounmute); if (r.error) return toast('No se pudo guardar.'); return renderForo(); }
+    if ('hilo' in d) return renderHilo(S.user.id, '');
+    if ('bandeja' in d) return renderBandeja();
+    if (d.hilomae) return renderHilo(d.hilomae, d.al);
+    if ('bjnuevo' in d) { const sel = $('#bj-sel'); if (!sel.value) return toast('Elige un alumno.'); return renderHilo(sel.value, sel.options[sel.selectedIndex].text); }
+    if (d.hilosend) { const x = $('#hi-x').value.trim(); if (!x) return; const r = await sb.from('mensaje_directo').insert({ alumno_id: d.hilosend, autor_id: S.user.id, texto: x }); if (r.error) return toast('No se pudo enviar.'); return renderHilo(d.hilosend, d.al); }
     if ('vids' in d) return renderVideos();
     if (d.vid) { const c = document.getElementById('vp-' + d.vid); c.innerHTML = c.firstChild ? '' : `<div class="vwrap"><iframe src="https://drive.google.com/file/d/${encodeURIComponent(d.vid)}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe><div class="vblock"></div></div><button class="btn alt sm" style="margin-top:8px" data-vfull="${esc(d.vid)}">⛶ Pantalla completa</button>`; return; }
     if (d.vfull) { const w = document.querySelector('#vp-' + CSS.escape(d.vfull) + ' .vwrap'); const f = w.requestFullscreen || w.webkitRequestFullscreen; if (f) { try { await f.call(w); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} } else toast('Tu móvil no permite pantalla completa aquí'); return; }
