@@ -5,7 +5,7 @@
 const SB_URL = 'https://ieqnpgmhdiblfbfxacol.supabase.co';
 const SB_KEY = 'sb_publishable_ZvC4adLa5PScOFl1GrfadQ_GIv620fH';
 const DOMINIO = '@kokorosd.example';
-const VERSION = 'v60';
+const VERSION = 'v61';
 const FORM_IMPRESO = 'https://forms.gle/qx2QtYunquHLNLHz9'; // enlace del Formulario de Google para subir el impreso firmado (vacío = sin botón)
 const PDF_SOCIO = 'https://drive.google.com/uc?export=download&id=1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK';
 const PDF_VER = 'https://drive.google.com/file/d/1oxZv3pTkijurfnZ24FoYqVkaXVRabOhK/view?usp=sharing';
@@ -327,11 +327,16 @@ async function renderForo() {
   h += '<div id="fo-list"></div>'; view.innerHTML = h; view.scrollTop = 0;
   await cargaForo(); animT = setInterval(() => { if (document.getElementById('fo-list')) cargaForo(); else clearInterval(animT); }, 30000);
 }
+const FORO_MARC = new Set();
 async function cargaForo() {
   const box = document.getElementById('fo-list'); if (!box) return; const mae = S.perfil.rol === 'maestro';
   let ms; try { ms = await q(sb.from('foro_mensaje').select('*').order('creado', { ascending: false }).limit(100)); } catch (e) { return; }
   lsSet('kk_foro_vis', new Date().toISOString());
-  box.innerHTML = ms.length ? ms.map(m => `<div class="panel" style="margin:0 0 8px${m.oculto ? ';opacity:.5' : ''}"><div><b data-notr>${esc(m.alias)}</b>${m.rol === 'maestro' ? ' · maestro' : ''} <small class="muted">${fechaHora(m.creado)}</small></div><div style="white-space:pre-wrap;margin-top:4px" data-notr>${esc(m.texto)}</div>${mae ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" style="width:auto" data-forohide="${m.id}" data-v="${m.oculto ? 0 : 1}">${m.oculto ? 'Mostrar' : 'Ocultar'}</button>${m.rol === 'maestro' ? '' : `<button class="btn alt sm" style="width:auto" data-foromute="${m.autor_id}">Silenciar</button>`}</div>` : ''}</div>`).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes. Escribe el primero.</p></div>';
+  const nue = ms.filter(m => !FORO_MARC.has(m.id) && m.autor_id !== S.user.id && !m.oculto).map(m => m.id);
+  if (nue.length) { try { const r = await sb.rpc('foro_marcar_leidos', { p_ids: nue }); if (!r.error) nue.forEach(i => FORO_MARC.add(i)); } catch (e) {} }
+  const cnt = {}; let tot = 0;
+  if (mae && ms.length) { try { (await qAll(() => sb.from('foro_lectura').select('mensaje_id').in('mensaje_id', ms.map(m => m.id)))).forEach(x => cnt[x.mensaje_id] = (cnt[x.mensaje_id] || 0) + 1); tot = (await q(sb.from('perfil').select('id').eq('rol', 'alumno').eq('activo', true))).length; } catch (e) { tot = 0; } }
+  box.innerHTML = ms.length ? ms.map(m => `<div class="panel" style="margin:0 0 8px${m.oculto ? ';opacity:.5' : ''}"><div><b data-notr>${esc(m.alias)}</b>${m.rol === 'maestro' ? ' · maestro' : ''} <small class="muted">${fechaHora(m.creado)}</small></div><div style="white-space:pre-wrap;margin-top:4px" data-notr>${esc(m.texto)}</div>${mae ? `<div id="fl-${m.id}"></div>` : ''}${mae ? `<div style="display:flex;gap:8px;margin-top:8px"><button class="btn alt sm" style="width:auto" data-forohide="${m.id}" data-v="${m.oculto ? 0 : 1}">${m.oculto ? 'Mostrar' : 'Ocultar'}</button>${m.oculto ? '' : `<button class="btn alt sm" style="width:auto" data-forolect="${m.id}" data-a="${m.autor_id}">Leído: ${cnt[m.id] || 0}${tot ? '/' + (tot - (m.rol === 'maestro' ? 0 : 1)) : ''}</button>`}${m.rol === 'maestro' ? '' : `<button class="btn alt sm" style="width:auto" data-foromute="${m.autor_id}">Silenciar</button>`}</div>` : ''}</div>`).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes. Escribe el primero.</p></div>';
 }
 async function renderHilo(aid, alias) {
   view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
@@ -341,9 +346,13 @@ async function renderHilo(aid, alias) {
   const sin = ms.filter(m => !m.leido && m.autor_id !== S.user.id).length;
   let h = `<button class="back" ${mae ? 'data-bandeja' : 'data-tab="inicio"'}>${IC.chev}${mae ? 'Mensajes de alumnos' : 'Inicio'}</button><h1 ${mae ? 'data-notr' : ''}>${mae ? esc(alias) : 'Mensajes con el maestro'}${sin ? ` <span class="badge new">${sin} sin leer</span>` : ''}</h1>`;
   if (!mae) h += '<p class="muted" style="margin:4px 0 12px">Este hilo es privado: solo lo vemos tú y el maestro. Si quieres hablar con todos, usa el Foro.</p>';
-  h += ms.length ? ms.map(m => { const mio = m.autor_id === S.user.id; return `<div class="panel" style="margin:0 0 8px;max-width:88%;${mio ? 'margin-left:auto;border-color:var(--accent)' : ''}"><div style="white-space:pre-wrap" data-notr>${esc(m.texto)}</div><small class="muted">${fechaHora(m.creado)}</small></div>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes en este hilo.</p></div>';
+  h += ms.length ? ms.map(m => { const mio = m.autor_id === S.user.id; return `<div class="panel" style="margin:0 0 8px;max-width:88%;${mio ? 'margin-left:auto;border-color:var(--accent)' : ''}"><div style="white-space:pre-wrap" data-notr>${esc(m.texto)}</div><small class="muted">${fechaHora(m.creado)}</small>${mio ? ` <small class="tk${m.leido ? ' on' : ''}" data-tick="${m.id}" title="${m.leido ? 'Leído' : 'Enviado'}">${m.leido ? '✓✓' : '✓'}</small>` : ''}</div>`; }).join('') : '<div class="panel"><p class="muted" style="margin:0">Aún no hay mensajes en este hilo.</p></div>';
   h += `<div class="panel"><textarea id="hi-x" maxlength="1000" rows="3" class="ta" placeholder="Escribe un mensaje…"></textarea><button class="btn sm" style="margin-top:8px" data-hilosend="${aid}" data-al="${esc(alias || '')}">Enviar</button></div>`;
   view.innerHTML = h; view.scrollTop = view.scrollHeight;
+  animT = setInterval(async () => {
+    const pend = [...document.querySelectorAll('.tk:not(.on)')]; if (!document.getElementById('hi-x')) return clearInterval(animT); if (!pend.length) return;
+    try { const r = await q(sb.from('mensaje_directo').select('id').eq('leido', true).in('id', pend.map(e => e.dataset.tick))); r.forEach(x => { const e = document.querySelector('.tk[data-tick="' + x.id + '"]'); if (e) { e.textContent = '✓✓'; e.classList.add('on'); e.title = 'Leído'; } }); } catch (e) {}
+  }, 30000);
 }
 async function renderBandeja() {
   view.innerHTML = '<div class="loading">Cargando…</div>'; clearInterval(animT);
@@ -1222,6 +1231,15 @@ document.addEventListener('click', async ev => {
     if ('foro' in d) return renderForo();
     if ('fororef' in d) return cargaForo();
     if ('forosend' in d) { const x = $('#fo-x').value.trim(); if (!x) return; const r = await sb.from('foro_mensaje').insert({ autor_id: S.user.id, texto: x }); if (r.error) return toast(/r[aá]pido/.test(r.error.message) ? 'Demasiado rápido: espera un momento.' : 'No se pudo enviar.'); $('#fo-x').value = ''; return cargaForo(); }
+    if (d.forolect) {
+      const box = document.getElementById('fl-' + d.forolect); if (!box) return; if (box.dataset.open) { box.innerHTML = ''; delete box.dataset.open; return; }
+      try {
+        const lec = await q(sb.from('foro_lectura').select('usuario_id,leido_en').eq('mensaje_id', d.forolect)), ps = await q(sb.from('perfil').select('id,alias,rol,activo').eq('activo', true).order('alias')), t = Object.fromEntries(lec.map(x => [x.usuario_id, x.leido_en]));
+        const quien = ps.filter(p => p.id !== d.a && p.rol === 'alumno'), si = quien.filter(p => t[p.id]).sort((a, b) => t[a.id].localeCompare(t[b.id])), no = quien.filter(p => !t[p.id]);
+        box.innerHTML = `<div style="margin-top:8px;font-size:.9em"><b>Leído (${si.length}):</b> ${si.length ? si.map(p => `<span data-notr>${esc(p.alias)}</span> <small class="muted">${fechaHora(t[p.id])}</small>`).join(' · ') : '—'}<br><b>Sin leer (${no.length}):</b> <span data-notr>${no.length ? no.map(p => esc(p.alias)).join(', ') : '—'}</span></div>`; box.dataset.open = '1';
+      } catch (e) { toast('No se pudo cargar. ¿Ejecutaste el SQL 18?'); }
+      return;
+    }
     if (d.forohide) { const r = await sb.from('foro_mensaje').update({ oculto: d.v === '1' }).eq('id', d.forohide); if (r.error) return toast('No se pudo guardar.'); return cargaForo(); }
     if (d.foromute) { if (!confirm(I18N.tr('¿Silenciar a este alumno en el foro?'))) return; const r = await sb.from('foro_silencio').upsert({ alumno_id: d.foromute }); if (r.error) return toast('No se pudo guardar.'); return renderForo(); }
     if (d.forounmute) { const r = await sb.from('foro_silencio').delete().eq('alumno_id', d.forounmute); if (r.error) return toast('No se pudo guardar.'); return renderForo(); }
